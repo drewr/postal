@@ -1,3 +1,6 @@
+3.0.0-SNAPSHOT
+* Jakarta Mail 1.6.8 (CVE-2025-7962 SMTP Injection fix)
+
 2.0.5
 * Add support for supplying attachments as byte arrays
 
