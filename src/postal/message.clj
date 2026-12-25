@@ -140,19 +140,19 @@
     (doto (mime-body-part (:content part) part)
       (.setDisposition (name (:type part)))
       (cond-> (:content-type part)
-              (.setHeader "Content-Type" (:content-type part)))
+              (.setHeader "Content-Type" (no-crlf (:content-type part) "part content-type")))
       (cond-> (:content-id part)
-              (.setContentID (str "<" (:content-id part) ">")))
+              (.setContentID (str "<" (no-crlf (:content-id part) "part content-id") ">")))
       (cond-> (:file-name part)
-              (.setFileName (encode-filename (:file-name part))))
+              (.setFileName (encode-filename (no-crlf (:file-name part) "part file-name"))))
       (cond-> (:description part)
-              (.setDescription (:description part))))
+              (.setDescription (no-crlf (:description part) "part description"))))
     (doto (jakarta.mail.internet.MimeBodyPart.)
       (.setContent (:content part) (:type part))
       (cond-> (:file-name part)
-        (.setFileName (encode-filename (:file-name part))))
+        (.setFileName (encode-filename (no-crlf (:file-name part) "part file-name"))))
       (cond-> (:description part)
-        (.setDescription (:description part))))))
+        (.setDescription (no-crlf (:description part) "part description"))))))
 
 (defn eval-multipart [parts]
   (let [;; multiparts can have a number of different types: mixed,
@@ -209,7 +209,7 @@
                 (updateMessageID []
                   (.setHeader
                    ^MimeMessage this
-                   "Message-ID" ((:message-id msg message-id)))))]
+                   "Message-ID" (no-crlf ((:message-id msg message-id)) "message-id"))))]
      (doto ^MimeMessage jmsg
        (add-recipients! Message$RecipientType/TO (:to msg) charset)
        (add-recipients! Message$RecipientType/CC (:cc msg) charset)

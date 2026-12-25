@@ -42,7 +42,45 @@
                                 :X-Evil "ok\r\nBcc: evil@x.dom" :body "x"})))
     (is (thrown? clojure.lang.ExceptionInfo
                  (message->str {:from "a@b.dom" :to "c@d.dom" :subject "Test"
-                                :user-agent "p/1.0\r\nBcc: evil@x.dom" :body "x"})))))
+                                "X-Evil\r\nBcc" "ok" :body "x"})))
+    (is (thrown? clojure.lang.ExceptionInfo
+                 (message->str {:from "a@b.dom" :to "c@d.dom" :subject "Test"
+                                :user-agent "p/1.0\r\nBcc: evil@x.dom" :body "x"})))
+    (is (thrown? clojure.lang.ExceptionInfo
+                 (message->str {:from "a@b.dom" :to "c@d.dom" :subject "Test"
+                                :message-id (fn [] "<id\r\nBcc: evil@x.dom>") :body "x"})))
+    (doseq [field [:content-type :content-id :file-name :description]]
+      (is (thrown? clojure.lang.ExceptionInfo
+                   (message->str {:from "a@b.dom" :to "c@d.dom" :subject "Test"
+                                  :body [(merge {:type :attachment
+                                                 :content (byte-array [1])
+                                                 :content-type "application/octet-stream"}
+                                                {field "evil\r\nBcc: evil@x.dom"})]}))))
+    (is (thrown? clojure.lang.ExceptionInfo
+                 (message->str {:from "a@b.dom" :to "c@d.dom" :subject "Test"
+                                :body [{:type "text/plain"
+                                        :content "x"
+                                        :file-name "a\r\nb"}]})))
+    (let [m (message->str
+             {:from "a@b.dom"
+              :to "c@d.dom"
+              :subject "Normal subject"
+              "X-Trace" "trace-value"
+              :message-id (fn [] "<custom@example.test>")
+              :user-agent "postal-test/1.0"
+              :body [{:type :attachment
+                      :content (byte-array [1])
+                      :content-type "application/octet-stream"
+                      :content-id "asset@example.test"
+                      :file-name "report.txt"
+                      :description "test attachment"}]})]
+      (is (.contains m "Normal subject"))
+      (is (.contains m "X-Trace: trace-value"))
+      (is (.contains m "Message-ID: <custom@example.test>"))
+      (is (.contains m "User-Agent: postal-test/1.0"))
+      (is (.contains m "asset@example.test"))
+      (is (.contains m "report.txt"))
+      (is (.contains m "test attachment")))))
 
 (deftest test-simple
   (let [m (message->str
