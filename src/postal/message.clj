@@ -115,6 +115,10 @@
     (let [src (ByteArrayDataSource. ^bytes content ^String content-type)]
       (doto (jakarta.mail.internet.MimeBodyPart.)
         (.setDataHandler (DataHandler. src)))))
+  DataHandler
+  (mime-body-part [content _]
+    (doto (jakarta.mail.internet.MimeBodyPart.)
+      (.setDataHandler content)))
   Object
   (mime-body-part [content _]
     (let [url (make-url content)]
@@ -125,9 +129,11 @@
 
 (defn eval-bodypart [part]
   (condp (fn [test type] (some #(= % type) test)) (:type part)
-    [:inline :attachment]
+    [:inline :attachment :data-handler]
     (doto (mime-body-part (:content part) part)
-      (.setDisposition (name (:type part)))
+      (.setDisposition (if (= :data-handler (:type part))
+                         "attachment"
+                         (name (:type part))))
       (cond-> (:content-type part)
               (.setHeader "Content-Type" (:content-type part)))
       (cond-> (:content-id part)

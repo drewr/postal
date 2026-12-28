@@ -26,10 +26,13 @@
         [clojure.test :only [run-tests deftest is]]
         [clojure.java.io :as io]
         [postal.date :only [make-date]])
-  (:import [java.util Properties UUID]
+  (:import [java.io ByteArrayInputStream ByteArrayOutputStream]
+           [java.util Properties UUID]
+           [jakarta.activation DataHandler]
            [jakarta.mail Session Message$RecipientType]
            [jakarta.mail.internet MimeMessage InternetAddress
-            AddressException]
+            AddressException MimeMultipart MimeUtility]
+           [jakarta.mail.util ByteArrayDataSource]
            [java.util.zip ZipOutputStream ZipEntry]))
 
 (deftest test-simple
@@ -177,6 +180,47 @@
     (is (.contains m "tempfile"))
     (is (.contains m "=?UTF-8?B?0JLQsNC20L3Ri9C5INC00L7QutGD0LzQtdC90YIudHh0?="))
     (.delete f1)))
+
+(deftest test-attachment-with-data-handler
+  (let [payload (byte-array [0 1 10 13 127 -128 -1])
+        handler (DataHandler. (ByteArrayDataSource. payload "application/octet-stream"))
+        filename "Situație.bin"
+        description "Message from a bottle"]
+    (doseq [[part-type disposition] [[:data-handler "attachment"]
+                                    [:attachment "attachment"]
+                                    [:inline "inline"]]
+            metadata [{:file-name filename :description description}
+                      {}]]
+      (let [^MimeMessage msg (make-jmessage
+                              {:from "foo@bar.dom"
+                               :to "baz@bar.dom"
+                               :subject "Test"
+                               :body [{:type "text/plain" :content "See attached"}
+                                      (merge {:type part-type :content handler}
+                                             metadata)]})
+            ^MimeMessage parsed (with-open [out (ByteArrayOutputStream.)]
+                                  (.writeTo msg out)
+                                  (MimeMessage. (Session/getInstance (Properties.))
+                                                (ByteArrayInputStream. (.toByteArray out))))
+            ^MimeMultipart parts (.getContent parsed)
+            ^jakarta.mail.internet.MimeBodyPart attachment (.getBodyPart parts 1)]
+        (is (= 2 (.getCount parts)))
+        (is (= "See attached" (.getContent (.getBodyPart parts 0))))
+        (is (= disposition (.getDisposition attachment)))
+        (is (.isMimeType attachment "application/octet-stream"))
+        (if (:file-name metadata)
+          (do
+            (is (= (MimeUtility/encodeText filename "UTF-8" nil)
+                   (.getFileName attachment)))
+            (is (= filename (MimeUtility/decodeText (.getFileName attachment))))
+            (is (= description (.getDescription attachment))))
+          (do
+            (is (nil? (.getFileName attachment)))
+            (is (nil? (.getDescription attachment)))))
+        (with-open [in (.getInputStream attachment)
+                    out (ByteArrayOutputStream.)]
+          (io/copy in out)
+          (is (= (seq payload) (seq (.toByteArray out)))))))))
 
 (deftest test-nested
   (let [f (doto (java.io.File/createTempFile "_postal-" ".txt"))

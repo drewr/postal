@@ -147,6 +147,20 @@ Jakarta Mail, e.g., `.pdf` or `.doc`, you can set `:content-type`.  You
 can also set `:file-name` and `:description` if you don't like the
 filename that `:content` uses.
 
+A `jakarta.activation.DataHandler` can also be supplied directly, without
+creating a temporary file. Use `:type :data-handler` for an attachment
+(or `:attachment` / `:inline` to select the disposition):
+
+    {:type :data-handler
+     :content (jakarta.activation.DataHandler.
+                (jakarta.mail.util.ByteArrayDataSource.
+                  "Hello, I am a string file" "text/plain"))
+     :file-name "message-in-a-bottle.txt"
+     :description "Message in a bottle"}
+
+The handler supplies the content type; `:file-name` and `:description`
+are optional.
+
 If you want another multipart type than "mixed", you can specify it as a keyword
 as the first value in the map sequence. That way you can for example create an
 HTML-Email that displays a text message as fallback in email clients that do not
