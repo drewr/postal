@@ -59,12 +59,16 @@
   ([addr ^String charset]
    (if (instance? InternetAddress addr)
      addr
-     (when-let [^InternetAddress a (try (InternetAddress. addr)
-                                        (catch Exception _))]
-       (InternetAddress. (.getAddress a)
-                         (.getPersonal a)
-                         charset))))
+     (do
+       (no-crlf addr "address")
+       (when-let [^InternetAddress a (try (InternetAddress. addr)
+                                          (catch Exception _))]
+         (InternetAddress. (.getAddress a)
+                           (.getPersonal a)
+                           charset)))))
   ([^String addr ^String name-str ^String charset]
+   (no-crlf addr "address")
+   (no-crlf name-str "address name")
    (try (InternetAddress. addr name-str charset)
         (catch Exception _))))
 
@@ -198,7 +202,7 @@
                        (Session/getInstance props)))]
      (make-jmessage msg session)))
   ([msg session]
-   (let [standard [:from :reply-to :to :cc :bcc
+   (let [standard [:from :reply-to :to :cc :bcc :charset
                    :date :subject :body :message-id
                    :user-agent :sender]
          charset (or (:charset msg) default-charset)
