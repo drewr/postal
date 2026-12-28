@@ -4,6 +4,11 @@
   javax.mail.*/javax.activation.* to jakarta.*. BREAKING: code reaching into
   javax.mail.* through postal must switch to jakarta.mail.*. Closes #114, #107;
   supersedes #116 (CVE).
+* Reject CR/LF in header fields (subject, extra headers, User-Agent,
+  Message-ID, and part headers) to prevent header injection (#89)
+* Throw on CR/LF in an address instead of silently dropping the recipient
+  (or an NPE for :reply-to).
+* Do not emit :charset as an extra message header.
 
 2.0.4
 * Jakarta Mail 1.6.5
